@@ -1,0 +1,98 @@
+pygame.init()
+
+WIDTH = 800
+HEIGHT = 600
+RADIUS = 25
+FPS = 200
+
+
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Aim Trainer")
+clock = pygame.time.Clock()
+font = pygame.font.SysFont(None, 28)
+
+target_pos = None
+spawn_time = 0
+waiting = True
+delay_end = time.time() + random.uniform(1, 3)
+
+attempts = 0
+hits = 0
+
+def spawn_target():
+    x = random.randint(RADIUS, WIDTH - RADIUS)
+    y = random.randint(RADIUS, HEIGHT - RADIUS)
+    return x, y
+
+def draw_text(text, x, y):
+    img = font.render(text, True, (255, 255, 255))
+    screen.blit(img, (x, y))
+
+def draw_gun(surface, mouse_pos):
+    gun_x = WIDTH // 2
+    gun_y = HEIGHT - 40
+
+    dx = mouse_pos[0] - gun_x
+    dy = mouse_pos[1] - gun_y
+    angle = math.atan2(dy, dx)
+
+    barrel_length = 40
+    end_x = gun_x + math.cos(angle) * barrel_length
+    end_y = gun_y + math.sin(angle) * barrel_length
+
+    pygame.draw.circle(surface, (200, 200, 200), (gun_x, gun_y), 15)
+    pygame.draw.line(surface, (255, 255, 255), (gun_x, gun_y), (end_x, end_y), 5)
+
+running = True
+while running:
+    clock.tick(FPS)
+    screen.fill((0, 0, 0))
+
+    now = time.time()
+    if waiting and now >= delay_end:
+        target_pos = spawn_target()
+        spawn_time = time.time(0.3)
+        waiting = False
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+        if event.type == pygame.MOUSEBUTTONDOWN and not waiting:
+            attempts += 1
+            mx, my = pygame.mouse.get_pos()
+            dx = mx - target_pos[0]
+            dy = my - target_pos[1]
+            dist = math.sqrt(dx * dx + dy * dy)
+
+            reaction = int((time.time() - spawn_time) * 1000)
+            hit = dist <= RADIUS
+
+            if hit:
+                hits += 1
+
+            with open("data.csv", "a", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow([
+                    datetime.now().isoformat(),
+                    reaction,
+                    "hit" if hit else "miss"
+                ])
+
+            waiting = True
+            delay_end = time.time() + random.uniform(0.3, 0.8)
+
+    if not waiting:
+        pygame.draw.circle(screen, (255, 0, 0), target_pos, RADIUS)
+
+    mouse_pos = pygame.mouse.get_pos()
+    draw_gun(screen, mouse_pos)
+
+    accuracy = int((hits / attempts) * 100) if attempts > 0 else 0
+    draw_text("Attempts: " + str(attempts), 10, 10)
+    draw_text("Hits: " + str(hits), 10, 40)
+    draw_text("Accuracy: " + str(accuracy) + "%", 10, 70)
+
+    pygame.display.flip()
+
+pygame.quit()
